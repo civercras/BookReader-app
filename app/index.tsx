@@ -6,7 +6,7 @@ import * as NavigationBar from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState, useRef } from 'react';
-import { Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, TouchableWithoutFeedback, View, FlatList, Alert, ActivityIndicator, BackHandler, Dimensions, Image, AppState, Animated, Linking, PanResponder } from 'react-native';
+import { Modal, StyleSheet, Switch, Text, TouchableOpacity, View, FlatList, Alert, ActivityIndicator, BackHandler, Dimensions, Image, AppState, Animated, Linking, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { pickAndSaveEpub, processEpubFromUri, ParsedChapter } from '../services/epub/unzipper';
 
@@ -29,12 +29,12 @@ const translations = {
     frontMatter: "Información preliminar", capWord: "Capítulo", prelimWord: "Preliminar", capShort: "Cap.",
     words: "palabras", pages: "pág.", settings: "Ajustes", theme: "Tema",
     fontSize: "Tamaño Fuente", centerHighlight: "Resalte central",
-    pauses: "Pausas puntuación", smoothStart: "Inicio suave",
-    accelCurve: "Curva de Aceleración", wordsToTarget: "Palabras hasta el tope",
+    pauses: "Pausas punt.", smoothStart: "Inicio suave",
+    accelCurve: "Aceleración", wordsToTarget: "Velocidad al llegar al tope",
     progSpd: "PPM", start: "Inicio", target: "Tope", language: "Idioma",
     skipTut: "Saltar tutorial",
     tomoCeroTitle: "Tomo Cero: Tutorial",
-    tCeroText: "Hola. Sí, soy yo, tu aplicación. O más bien, el motor de lectura que acabas de instalar. No te asustes, esto es un simulacro para que aprendas a usarme. Ahora mismo estás utilizando el sistema de Punto de Reconocimiento Óptico. Si te fijas, tu cerebro es capaz de anclar la vista en la letra resaltada de rojo y leer la palabra entera sin tener que mover los ojos de izquierda a derecha. Es pura eficiencia biomecánica. Parece magia negra, pero es ciencia. A medida que leas más, podrás aumentar la velocidad hasta niveles que ahora mismo te parecen imposibles. Sigue prestando atención a las instrucciones de la pantalla para aprender a dominar mis controles. ¡Nos vemos en los libros!",
+    tCeroText: "You are capable of reading three times faster than you think. Right now, you are reading this text at exactly five hundred words per minute. It feels fast, but your brain is already adapting to the rhythm. By focusing on the red letter, you eliminate all eye movement. This is pure biomechanical efficiency. In a few seconds, the speed will automatically increase to seven hundred and fifty words per minute. Just keep your eyes anchored in the center. Do not blink. Let the words come directly to your mind. You only need a little bit of focus to shatter your usual reading limits. I built this open-source app to help you achieve exactly this. It is completely free. It has no ads. Download the link in the comments and start reading your books at lightning speed.",
     tut1: "La barra superior indica tu progreso.\n¡Usa la bolita roja para deslizarte por el capítulo de forma manual!",
     tut2Title: "Gestos en la zona central:",
     tut2Tap: "Doble toque: Salta 10 palabras",
@@ -44,7 +44,10 @@ const translations = {
     tut4: "Toca el fondo o desliza hacia abajo para cerrar los ajustes ↓",
     tut5Title: "VELOCIDAD PROGRESIVA",
     tut5Desc: "Arranca rápido desde tu 'Inicio' y frena suavemente al llegar a tu 'Tope'.",
-    tutOk: "Entendido"
+    tutOk: "Entendido",
+    epubOnly: "Solo archivos .epub",
+    longPress: "Mantén para borrar",
+    freeBooks: "Libros gratis →"
   },
   en: {
     library: "Library", empty: "Empty shelf", add: "Add book",
@@ -55,12 +58,12 @@ const translations = {
     frontMatter: "Front Matter", capWord: "Chapter", prelimWord: "Preliminary", capShort: "Ch.",
     words: "words", pages: "pgs.", settings: "Settings", theme: "Theme",
     fontSize: "Font Size", centerHighlight: "Center Highlight",
-    pauses: "Punctuation Pauses", smoothStart: "Smooth Start",
-    accelCurve: "Acceleration Curve", wordsToTarget: "Words to target speed",
+    pauses: "Punct. Pauses", smoothStart: "Smooth Start",
+    accelCurve: "Acceleration", wordsToTarget: "Speed to reach target",
     progSpd: "WPM", start: "Start", target: "Target", language: "Language",
     skipTut: "Skip tutorial",
     tomoCeroTitle: "Volume Zero: Tutorial",
-    tCeroText: "Hello. Yes, it's me, your app. Or rather, the reading engine you just installed. Don't panic, this is just a drill to teach you how to use me. Right now you are using the Optimal Recognition Point system. If you notice, your brain anchors your vision on the red highlighted letter and reads the whole word without moving your eyes left or right. It's pure biomechanical efficiency. It feels like dark magic, but it's just science. As you read more, you'll be able to increase your speed to levels that currently seem impossible. Keep paying attention to the instructions on the screen to master my controls. See you in the books!",
+    tCeroText: "You are capable of reading three times faster than you think. Right now, you are reading this text at exactly five hundred words per minute. It feels fast, but your brain is already adapting to the rhythm. By focusing on the red letter, you eliminate all eye movement. This is pure biomechanical efficiency. In a few seconds, the speed will automatically increase to seven hundred and fifty words per minute. Just keep your eyes anchored in the center. Do not blink. Let the words come directly to your mind. You only need a little bit of focus to shatter your usual reading limits. I built this open-source app to help you achieve exactly this. It is completely free. It has no ads. Download the link in the comments and start reading your books at lightning speed.",
     tut1: "The top bar shows your progress.\nUse the red dot to navigate the chapter manually!",
     tut2Title: "Center area gestures:",
     tut2Tap: "Double tap: Jump 10 words",
@@ -70,21 +73,20 @@ const translations = {
     tut4: "Tap the background or swipe down to close settings ↓",
     tut5Title: "PROGRESSIVE SPEED",
     tut5Desc: "Accelerates quickly from 'Start' and eases gently into your 'Target'.",
-    tutOk: "Got it"
+    tutOk: "Got it",
+    epubOnly: ".epub files only",
+    longPress: "Hold to delete",
+    freeBooks: "Free books →"
   }
 };
-
-// ==========================================
-// COMPONENTE: Animación UI de velocidad
-// ==========================================
-const AnimatedWPM = ({ start, target }: { start: number, target: number }) => {
+const AnimatedWPM = ({ start, target, label }: { start: number, target: number, label: string }) => {
   const numStart = Number(start) || 150;
   const numTarget = Number(target) || 300;
   const [current, setCurrent] = useState(numStart);
   
   useEffect(() => {
     let step = 0;
-    const totalSteps = 25; // 2.5 segundos de animación
+    const totalSteps = 25;
     let isPausedAtTop = false;
     
     const interval = setInterval(() => {
@@ -94,17 +96,13 @@ const AnimatedWPM = ({ start, target }: { start: number, target: number }) => {
         isPausedAtTop = false;
         return;
       }
-      
       step++;
       const progress = step / totalSteps;
-      
-      // Curva Ease-Out Cubic: Sube rápido, frena suave
       const curve = 1 - Math.pow(1 - progress, 3);
       const val = Math.round(numStart + (curve * (numTarget - numStart)));
-      
       if (step >= totalSteps) {
         setCurrent(numTarget);
-        isPausedAtTop = true; // Pausa arriba
+        isPausedAtTop = true;
       } else {
         setCurrent(val);
       }
@@ -115,10 +113,14 @@ const AnimatedWPM = ({ start, target }: { start: number, target: number }) => {
   return (
     <View style={styles.animatedWpmBox}>
       <Ionicons name="trending-up" size={20} color="#E53935" style={{ marginRight: 8 }} />
-      <Text style={styles.animatedWpmNumber}>{current} <Text style={styles.animatedWpmLabel}>PPM</Text></Text>
+      <Text style={styles.animatedWpmNumber}>{current} <Text style={styles.animatedWpmLabel}>{label}</Text></Text>
     </View>
   );
 };
+
+// FIX: converts accelLevel (1–10) to word-ramp count.
+// Higher level = fewer words needed = faster acceleration.
+const accelLevelToRamp = (level: number): number => Math.round(2000 / Math.max(1, level));
 
 export default function App() {
   const [library, setLibrary] = useState<SavedBook[]>([]);
@@ -152,12 +154,15 @@ export default function App() {
   const [progressiveSpeed, setProgressiveSpeed] = useState(false);
   const [targetWpm, setTargetWpm] = useState(500);
   const [progressiveWordCount, setProgressiveWordCount] = useState(0);
-  const [progressiveRamp, setProgressiveRamp] = useState(200);
+  // FIX: replaced progressiveRamp (100–5000) with accelLevel (1–10).
+  // accelLevel 10 = fastest (ramp ≈ 200 words), 1 = slowest (ramp ≈ 2000 words).
+  const [accelLevel, setAccelLevel] = useState(5);
 
   const [slowStart, setSlowStart] = useState(false);
   const [punctuationPauses, setPunctuationPauses] = useState(true);
   const [showHighlight, setShowHighlight] = useState(true);
-  const [fontSize, setFontSize] = useState(48);
+  // FIX: reduced max font size from 52 to 44 to prevent long words overflowing
+  const [fontSize, setFontSize] = useState(44);
   const [theme, setTheme] = useState<'light' | 'sepia' | 'dark'>('light');
 
   const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -165,6 +170,46 @@ export default function App() {
 
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  // ANIM 2: context panel slides up from bottom
+  const contextSlideAnim = useRef(new Animated.Value(1)).current; // 1 = fully off-screen (below)
+  const contextFadeAnim  = useRef(new Animated.Value(0)).current;
+
+  // ANIM 3: play/pause button spring scale
+  const playBtnScale = useRef(new Animated.Value(1)).current;
+
+  // ANIM 4: chapter fade-in on load
+  const chapterFadeAnim = useRef(new Animated.Value(1)).current;
+
+  // Context mode scroll-to-current-word
+  const contextScrollRef = useRef<ScrollView>(null);
+  const [contextWordY, setContextWordY] = useState(0);
+
+  // ANIM 2: drive context panel in/out when showContext changes
+  useEffect(() => {
+    if (showContext) {
+      contextSlideAnim.setValue(1);
+      contextFadeAnim.setValue(0);
+      Animated.parallel([
+        Animated.timing(contextSlideAnim, { toValue: 0, duration: 280, useNativeDriver: true }),
+        Animated.timing(contextFadeAnim,  { toValue: 1, duration: 220, useNativeDriver: true }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(contextSlideAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
+        Animated.timing(contextFadeAnim,  { toValue: 0, duration: 180, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [showContext]);
+
+  // Auto-scroll context view to current word whenever it opens or the word changes
+  useEffect(() => {
+    if (!showContext) return;
+    const timer = setTimeout(() => {
+      contextScrollRef.current?.scrollTo({ y: Math.max(0, contextWordY - 130), animated: false });
+    }, 60); // small delay so layout has settled
+    return () => clearTimeout(timer);
+  }, [showContext, contextWordY]);
 
   const stateRef = useRef({ library, currentBookId, currentChapterIndex, currentWordIndex, chapters });
   useEffect(() => { stateRef.current = { library, currentBookId, currentChapterIndex, currentWordIndex, chapters }; });
@@ -181,11 +226,12 @@ export default function App() {
           setWpm(Number(parsed.wpm) || 350);
           setProgressiveSpeed(!!parsed.progressiveSpeed);
           setTargetWpm(Number(parsed.targetWpm) || 500);
-          setProgressiveRamp(Number(parsed.progressiveRamp) || 200);
+          // FIX: load accelLevel; fall back to 5 if old progressiveRamp format
+          setAccelLevel(Number(parsed.accelLevel) || 5);
           setSlowStart(!!parsed.slowStart);
           setPunctuationPauses(parsed.punctuationPauses !== false);
           setShowHighlight(parsed.showHighlight !== false);
-          setFontSize(Number(parsed.fontSize) || 48);
+          setFontSize(Number(parsed.fontSize) || 44);
           setTheme(parsed.theme || 'light');
         }
 
@@ -213,11 +259,16 @@ export default function App() {
 
   useEffect(() => {
     if (isSettingsLoaded) {
-      AsyncStorage.setItem('@qr_settings', JSON.stringify({ lang, wpm, progressiveSpeed, targetWpm, progressiveRamp, slowStart, punctuationPauses, showHighlight, fontSize, theme }));
+      // FIX: save accelLevel instead of progressiveRamp
+      AsyncStorage.setItem('@qr_settings', JSON.stringify({
+        lang, wpm, progressiveSpeed, targetWpm, accelLevel,
+        slowStart, punctuationPauses, showHighlight, fontSize, theme
+      }));
     }
-  }, [lang, wpm, progressiveSpeed, targetWpm, progressiveRamp, slowStart, punctuationPauses, showHighlight, fontSize, theme, isSettingsLoaded]);
+  }, [lang, wpm, progressiveSpeed, targetWpm, accelLevel, slowStart, punctuationPauses, showHighlight, fontSize, theme, isSettingsLoaded]);
 
-  useEffect(() => { setProgressiveWordCount(0); }, [wpm, targetWpm, progressiveSpeed, progressiveRamp]);
+  // FIX: reset word counter when accelLevel changes too
+  useEffect(() => { setProgressiveWordCount(0); }, [wpm, targetWpm, progressiveSpeed, accelLevel]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', nextAppState => {
@@ -247,7 +298,6 @@ export default function App() {
     }
   }, [library.length, isSettingsLoaded, isPlaying]);
 
-  // Transición del Paso 4 (Ajustes abiertos) al Paso 5 (Ajustes cerrados)
   useEffect(() => {
     if (tutorialStep === 4 && !isSettingsVisible) {
       setTutorialStep(5);
@@ -263,13 +313,65 @@ export default function App() {
 
   const getThemeColors = () => {
     switch(theme) {
-      case 'light': return { bg: '#F5F5F7', text: '#121212', uiText: '#4A4A4A', surface: '#FFFFFF', border: '#D1D1D6', shelf: '#D1D1D6', tome: '#2C2C2E', tomeText: '#EBEBEB' };
-      case 'sepia': return { bg: '#F4ECD8', text: '#5B4636', uiText: '#7A6451', surface: '#FDF6E3', border: '#E8DEC5', shelf: '#D7C4A3', tome: '#4A3626', tomeText: '#FDF6E3' };
-      case 'dark': default: return { bg: '#121212', text: '#FFFFFF', uiText: '#8E8E93', surface: '#1E1E1E', border: '#333333', shelf: '#2C2C2E', tome: '#1A1A1C', tomeText: '#8E8E93' };
+      case 'light': return { bg: '#F5F5F7', text: '#121212', uiText: '#4A4A4A', surface: '#FFFFFF', border: '#D1D1D6', shelf: '#C8C8CE', shelfFace: '#A8A8B0', flatShadow: 'rgba(0,0,0,0.18)', tome: '#2C2C2E', tomeText: '#EBEBEB' };
+      case 'sepia': return { bg: '#F4ECD8', text: '#5B4636', uiText: '#7A6451', surface: '#FDF6E3', border: '#E8DEC5', shelf: '#C8B090', shelfFace: '#A89070', flatShadow: 'rgba(60,30,0,0.18)', tome: '#4A3626', tomeText: '#FDF6E3' };
+      case 'dark': default: return { bg: '#121212', text: '#FFFFFF', uiText: '#8E8E93', surface: '#1E1E1E', border: '#333333', shelf: '#2C2C2E', shelfFace: '#1A1A1C', flatShadow: 'rgba(0,0,0,0.55)', tome: '#1A1A1C', tomeText: '#8E8E93' };
     }
   };
   const colors = getThemeColors();
+
+  // Deterministic cover color from book id — same book always gets same palette.
+  // Two sets: one for light/sepia themes (dark, rich tones), one for dark theme (deeper).
+  const COVER_PALETTES = theme === 'dark'
+    ? [
+        { bg: '#1C3354', text: '#AECBE8' }, // navy
+        { bg: '#2E4A2E', text: '#A8CCA8' }, // forest
+        { bg: '#3B2020', text: '#D4A0A0' }, // burgundy
+        { bg: '#2C2240', text: '#BBA8D9' }, // plum
+        { bg: '#1A3535', text: '#8FCACA' }, // teal
+        { bg: '#3A2A10', text: '#D4B483' }, // amber
+        { bg: '#1E1E3A', text: '#9B9BCC' }, // indigo
+        { bg: '#2A1A2A', text: '#C49BC4' }, // violet
+      ]
+    : [
+        { bg: '#1C3354', text: '#AECBE8' },
+        { bg: '#2E4A2E', text: '#C8E6C8' },
+        { bg: '#5C1A1A', text: '#F0BABA' },
+        { bg: '#2C2240', text: '#D0C0F0' },
+        { bg: '#1A3535', text: '#A0D4D4' },
+        { bg: '#4A3000', text: '#F0D090' },
+        { bg: '#1E1E5A', text: '#A0A0E0' },
+        { bg: '#3A1A3A', text: '#D4A0D4' },
+      ];
+
+  const getBookCoverColors = (bookId: string) => {
+    // Simple hash of the id string → stable index into palette
+    const hash = bookId.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    return COVER_PALETTES[hash % COVER_PALETTES.length];
+  };
   const getTranslatedLabel = (label: string) => label.replace('Capítulo', t.capWord).replace('Preliminar', t.prelimWord);
+
+  // Abbreviates chapter label so it always fits on the ribbon without wrapping.
+  // "Capítulo 12" → "12", "Chapter 3" → "3", "Preliminar" → "PRE", anything else → first 6 chars
+  const getRibbonLabel = (displayChapter: string | undefined, chapterIndex: number): string => {
+    const raw = displayChapter || `${t.capShort} ${chapterIndex}`;
+    const translated = getTranslatedLabel(raw);
+    // If it contains a chapter word + number, show only the number
+    const numMatch = translated.match(/\d+/);
+    if (numMatch && (translated.toLowerCase().includes(t.capWord.toLowerCase()) || translated.toLowerCase().includes(t.capShort.toLowerCase()))) {
+      return numMatch[0];
+    }
+    // Preliminary / front matter type
+    if (translated.toLowerCase().includes(t.prelimWord.toLowerCase()) || translated.toLowerCase().includes('front') || translated.toLowerCase().includes('prelim')) {
+      return lang === 'es' ? 'PRE' : 'PRE';
+    }
+    // Tutorial
+    if (translated.toLowerCase().includes('tutorial') || translated.toLowerCase().includes('inicio') || translated.toLowerCase().includes('start')) {
+      return lang === 'es' ? 'INI' : 'INI';
+    }
+    // Fallback: first 5 chars uppercased
+    return translated.slice(0, 5).toUpperCase();
+  };
 
   const importNewBook = async () => {
     const bookData = await pickAndSaveEpub();
@@ -332,6 +434,17 @@ export default function App() {
     await AsyncStorage.setItem('@qr_library', JSON.stringify(updatedLibrary));
   };
 
+  // ANIM 3: spring helper for play/pause button
+  const triggerPlaySpring = () => {
+    playBtnScale.setValue(0.88);
+    Animated.spring(playBtnScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 30,
+      bounciness: 10,
+    }).start();
+  };
+
   const handleStop = async () => { 
     await saveProgress(); 
     if (currentBookId === 'tomo_cero_id' && tutorialStep < 99) {
@@ -354,28 +467,27 @@ export default function App() {
 
   const loadChapter = (chapterList: ParsedChapter[], index: number) => {
     if (!chapterList || !chapterList[index]) return;
-    setCurrentChapterIndex(index);
-    setWords(chapterList[index].text.split(/\s+/));
-    setCurrentWordIndex(0);
-    setProgressiveWordCount(0);
-    setIsChaptersVisible(false);
-    setIsPaused(true);
+    // ANIM 4: fade out → swap words → fade in
+    Animated.timing(chapterFadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => {
+      setCurrentChapterIndex(index);
+      setWords(chapterList[index].text.split(/\s+/));
+      setCurrentWordIndex(0);
+      setProgressiveWordCount(0);
+      setIsChaptersVisible(false);
+      setIsPaused(true);
+      Animated.timing(chapterFadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+    });
   };
 
-  // ========================================================
-  // MOTOR MATEMÁTICO BLINDADO CON NUMBER() Y CURVA EASE-OUT
-  // ========================================================
+  // FIX: use accelLevelToRamp(accelLevel) instead of progressiveRamp
   const getCurrentDynamicWpm = () => {
     const numWpm = Number(wpm);
     const numTarget = Number(targetWpm);
-    const numRamp = Number(progressiveRamp);
+    const ramp = accelLevelToRamp(accelLevel);
 
     if (!progressiveSpeed || numTarget <= numWpm) return numWpm;
     
-    // Progreso del 0.0 al 1.0 (protegido contra división por cero)
-    const progress = Math.min(progressiveWordCount / Math.max(1, numRamp), 1);
-    
-    // Curva Ease-Out Cúbica: arranca fuerte y se suaviza al llegar al objetivo
+    const progress = Math.min(progressiveWordCount / Math.max(1, ramp), 1);
     const curve = 1 - Math.pow(1 - progress, 3);
     
     return numWpm + (curve * (numTarget - numWpm));
@@ -383,7 +495,6 @@ export default function App() {
 
   useEffect(() => {
     const isTutorialActive = tutorialStep > 0 && tutorialStep < 99 && currentBookId === 'tomo_cero_id';
-    // Se pausa si el tutorial no está en fase de lectura (pasos > 2)
     if (!isPlaying || isPaused || isHolding || words.length === 0 || (isTutorialActive && tutorialStep > 2)) return;
     
     let currentSpeed = getCurrentDynamicWpm();
@@ -413,13 +524,14 @@ export default function App() {
         }
       } else {
         setCurrentWordIndex(prev => prev + 1);
-        if (progressiveSpeed && progressiveWordCount < Number(progressiveRamp)) {
+        const ramp = accelLevelToRamp(accelLevel);
+        if (progressiveSpeed && progressiveWordCount < ramp) {
            setProgressiveWordCount(prev => prev + 1);
         }
       }
     }, delay);
     return () => clearTimeout(timer);
-  }, [isPlaying, isPaused, isHolding, currentWordIndex, words, wpm, progressiveSpeed, targetWpm, progressiveRamp, currentChapterIndex, chapters, punctuationPauses, slowStart, resumeCountdown, progressiveWordCount, tutorialStep, currentBookId]);
+  }, [isPlaying, isPaused, isHolding, currentWordIndex, words, wpm, progressiveSpeed, targetWpm, accelLevel, currentChapterIndex, chapters, punctuationPauses, slowStart, resumeCountdown, progressiveWordCount, tutorialStep, currentBookId]);
 
   const handleTouchStart = (e: any) => {
     const isTutorialActive = tutorialStep > 0 && tutorialStep < 99 && currentBookId === 'tomo_cero_id';
@@ -475,17 +587,13 @@ export default function App() {
     const pivot = Math.max(0, Math.floor((word.length - 1) / 2));
     return (
       <View style={styles.wordRow}>
-        <Text style={[styles.leftText, { color: customColor || colors.text, fontSize }]} numberOfLines={1} adjustsFontSizeToFit>{word.slice(0, pivot)}</Text>
-        <Text style={[styles.centerText, { color: showHighlight && !isHolding ? '#E53935' : (customColor || colors.text), fontSize }]} adjustsFontSizeToFit>{word[pivot]}</Text>
-        <Text style={[styles.rightText, { color: customColor || colors.text, fontSize }]} numberOfLines={1} adjustsFontSizeToFit>{word.slice(pivot + 1)}</Text>
+        <Text style={[styles.leftText, { color: customColor || colors.text, fontSize }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{word.slice(0, pivot)}</Text>
+        <Text style={[styles.centerText, { color: showHighlight && !isHolding ? '#E53935' : (customColor || colors.text), fontSize }]} adjustsFontSizeToFit minimumFontScale={0.5}>{word[pivot]}</Text>
+        <Text style={[styles.rightText, { color: customColor || colors.text, fontSize }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{word.slice(pivot + 1)}</Text>
       </View>
     );
   };
 
-  // ========================================================
-  // OVERLAY DEL TUTORIAL
-  // Flujo: 1(Barra) -> 2(Gestos) -> 3(Ajustes botón) -> 4(Ajustes cerrar) -> 5(Switch Velocidad)
-  // ========================================================
   const renderTutorialOverlay = () => {
     const isTutorialActive = tutorialStep > 0 && tutorialStep < 99 && currentBookId === 'tomo_cero_id';
     if (!isTutorialActive) return null;
@@ -509,18 +617,14 @@ export default function App() {
       invisibleAction = () => { 
         setIsPaused(true); 
         setIsSettingsVisible(true); 
-        setTimeout(() => setTutorialStep(4), 400); // Dar tiempo al modal para subir
+        setTimeout(() => setTutorialStep(4), 400); 
       };
     } else if (tutorialStep === 5) {
-      // Ajustado el spot para cubrir el bloque de la Velocidad Progresiva abajo
       spot = { x: 10, y: screenHeight - 190, w: screenWidth - 20, h: 60, r: 10 };
       textPos = { top: 120, left: 20, right: 20 };
       showOkButton = true;
     }
 
-    const isBlocking = (tutorialStep === 1 || tutorialStep === 2 || tutorialStep === 5);
-    
-    // El paso 4 no renderiza fondo oscuro global porque los Ajustes están abiertos. Se dibuja por separado dentro del modal.
     if (tutorialStep === 4) return null; 
 
     return (
@@ -564,7 +668,8 @@ export default function App() {
              <View style={{ alignItems: 'center' }}>
                <Text style={[styles.tooltipText, { textAlign: 'center', fontWeight: 'bold', marginBottom: 5 }]}>{t.tut5Title}</Text>
                <Text style={[styles.tooltipText, { textAlign: 'center', marginBottom: 10 }]}>{t.tut5Desc}</Text>
-               <AnimatedWPM start={Number(wpm)} target={Number(targetWpm)} />
+               {/* FIX: pass language-aware label */}
+               <AnimatedWPM start={Number(wpm)} target={Number(targetWpm)} label={t.progSpd} />
              </View>
            ) : (
              <Text style={styles.tooltipText}>{text}</Text>
@@ -605,13 +710,44 @@ export default function App() {
 
       {isPlaying ? (
         <>
+          {/* ─── READER HEADER ─── */}
+          {/* FIX: replaced absolute-positioned buttons with a flex row to eliminate hitbox overlap */}
           <View style={styles.headerReader}>
-            <TouchableOpacity onPress={() => { setIsPaused(true); setIsChaptersVisible(true); }} style={styles.menuIconHitbox}><Ionicons name="list-sharp" size={28} color={colors.uiText} /></TouchableOpacity>
-            <Text style={[styles.chapterHeader, { color: colors.uiText }]}>{chapters[currentChapterIndex] ? getTranslatedLabel(chapters[currentChapterIndex].label) : t.loading}</Text>
-            <TouchableOpacity onPress={() => { setIsPaused(true); setIsSettingsVisible(true); }} style={styles.settingsIconHitbox}><Ionicons name="settings-sharp" size={26} color={colors.uiText} /></TouchableOpacity>
+            <View style={styles.headerRow}>
+              <TouchableOpacity
+                style={styles.headerBtn}
+                onPress={() => { setIsPaused(true); setIsChaptersVisible(true); }}
+              >
+                <Ionicons name="list-sharp" size={26} color={colors.uiText} />
+              </TouchableOpacity>
+
+              <Text style={[styles.chapterHeader, { color: colors.uiText }]} numberOfLines={1}>
+                {chapters[currentChapterIndex] ? getTranslatedLabel(chapters[currentChapterIndex].label) : t.loading}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.headerBtn}
+                onPress={() => { setIsPaused(true); setIsSettingsVisible(true); }}
+              >
+                <Ionicons name="settings-sharp" size={24} color={colors.uiText} />
+              </TouchableOpacity>
+            </View>
+
             <View style={styles.topProgressContainer}>
-               <Slider style={styles.topSlider} minimumValue={0} maximumValue={words.length > 0 ? words.length - 1 : 1} value={currentWordIndex} onSlidingStart={() => setIsPaused(true)} onValueChange={val => setCurrentWordIndex(Math.floor(val))} minimumTrackTintColor="#E53935" maximumTrackTintColor={colors.border} thumbTintColor="#E53935" />
-               <Text style={[styles.progressText, { color: colors.uiText }]}>{Math.floor((currentWordIndex / (words.length || 1)) * 100)}%</Text>
+              <Slider
+                style={styles.topSlider}
+                minimumValue={0}
+                maximumValue={words.length > 0 ? words.length - 1 : 1}
+                value={currentWordIndex}
+                onSlidingStart={() => setIsPaused(true)}
+                onValueChange={val => setCurrentWordIndex(Math.floor(val))}
+                minimumTrackTintColor="#E53935"
+                maximumTrackTintColor={colors.border}
+                thumbTintColor="#E53935"
+              />
+              <Text style={[styles.progressText, { color: colors.uiText }]}>
+                {Math.floor((currentWordIndex / (words.length || 1)) * 100)}%
+              </Text>
             </View>
           </View>
 
@@ -624,7 +760,8 @@ export default function App() {
               onTouchCancel={handleTouchEnd}
             />
             
-            <View style={styles.wordContainer} pointerEvents="none">
+            {/* ANIM 4: word area fades when chapter changes */}
+            <Animated.View style={[styles.wordContainer, { opacity: chapterFadeAnim }]} pointerEvents="none">
               <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center' }}>
                 {renderWordWithORP(words[currentWordIndex])}
               </View>
@@ -639,29 +776,83 @@ export default function App() {
                   {words[currentWordIndex + 1]}
                 </Text>
               )}
-            </View>
-            
-            {showContext && (
-              <>
-                <TouchableOpacity style={[StyleSheet.absoluteFill, { zIndex: 90 }]} activeOpacity={1} onPress={() => setShowContext(false)} />
-                <View style={[styles.contextPopup, { backgroundColor: colors.surface, borderColor: colors.border, zIndex: 100 }]}>
-                  <ScrollView style={{ flexGrow: 1 }} contentContainerStyle={{ padding: 5 }}>
-                    <Text style={{ textAlign: 'justify', fontSize: 14, fontFamily: 'serif', lineHeight: 24 }}>
-                      {words.slice(Math.max(0, currentWordIndex - 50), currentWordIndex + 60).map((w, i) => {
-                        const actualIndex = Math.max(0, currentWordIndex - 50) + i;
-                        return (
-                          <Text key={actualIndex} onPress={() => { 
-                            setCurrentWordIndex(actualIndex); setResumeCountdown(0); setShowContext(false);
-                          }} style={{ color: actualIndex === currentWordIndex ? '#E53935' : colors.text, fontWeight: actualIndex === currentWordIndex ? 'bold' : 'normal' }}>
-                            {w}{' '}
-                          </Text>
-                        );
-                      })}
-                    </Text>
-                  </ScrollView>
+            </Animated.View>
+
+            {/* ANIM 2: context panel slides up from bottom + fades in.
+                Always rendered so the exit animation plays; hidden via pointerEvents when closed. */}
+            <Animated.View
+              pointerEvents={showContext ? 'auto' : 'none'}
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  zIndex: 95,
+                  opacity: contextFadeAnim,
+                  transform: [{
+                    translateY: contextSlideAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0, 600],
+                    }),
+                  }],
+                },
+              ]}
+            >
+              {/* Dim backdrop */}
+              <TouchableOpacity
+                style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]}
+                activeOpacity={1}
+                onPress={() => setShowContext(false)}
+              />
+              {/* Context panel */}
+              <View style={[styles.contextPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={[styles.contextHeader, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.contextHeaderTitle, { color: colors.uiText }]} numberOfLines={1}>
+                    {chapters[currentChapterIndex] ? getTranslatedLabel(chapters[currentChapterIndex].label) : ''}
+                  </Text>
+                  <Text style={[styles.contextHeaderPos, { color: colors.uiText }]}>
+                    {currentWordIndex + 1} / {words.length}
+                  </Text>
+                  <TouchableOpacity onPress={() => setShowContext(false)} style={styles.contextCloseBtn}>
+                    <Ionicons name="close" size={20} color={colors.uiText} />
+                  </TouchableOpacity>
                 </View>
-              </>
-            )}
+                <ScrollView
+                  ref={contextScrollRef}
+                  contentContainerStyle={styles.contextScrollContent}
+                  showsVerticalScrollIndicator={true}
+                >
+                  {(() => {
+                    const startIdx = Math.max(0, currentWordIndex - 750);
+                    const endIdx   = Math.min(words.length - 1, currentWordIndex + 750);
+                    const slice    = words.slice(startIdx, endIdx + 1);
+                    return (
+                      <View style={styles.contextWordWrap}>
+                        {slice.map((w, i) => {
+                          const actualIndex = startIdx + i;
+                          const isCurrent   = actualIndex === currentWordIndex;
+                          return (
+                            <Text
+                              key={actualIndex}
+                              onLayout={isCurrent ? (e) => setContextWordY(e.nativeEvent.layout.y) : undefined}
+                              onPress={() => { setCurrentWordIndex(actualIndex); setResumeCountdown(0); setShowContext(false); }}
+                              style={[
+                                styles.contextWord,
+                                {
+                                  color: isCurrent ? '#E53935' : colors.text,
+                                  fontWeight: isCurrent ? 'bold' : 'normal',
+                                  backgroundColor: isCurrent ? 'rgba(229,57,53,0.08)' : 'transparent',
+                                }
+                              ]}
+                            >
+                              {w}{' '}
+                            </Text>
+                          );
+                        })}
+                      </View>
+                    );
+                  })()}
+                </ScrollView>
+              </View>
+            </Animated.View>
 
             <View style={[styles.readerControls, { zIndex: 20 }]} pointerEvents="box-none">
               <View style={styles.wpmContainer}>
@@ -684,7 +875,10 @@ export default function App() {
               </View>
               <View style={styles.bottomActions}>
                 <TouchableOpacity onPress={handleStop} style={[styles.secondaryBtn, { borderColor: colors.border }]}><Ionicons name="stop" size={24} color={colors.uiText} /></TouchableOpacity>
-                <TouchableOpacity onPress={() => { setIsPaused(!isPaused); setResumeCountdown(0); }} style={[styles.primaryBtn, { backgroundColor: colors.uiText }]}><Ionicons name={isPaused ? "play" : "pause"} size={36} color={colors.bg} /></TouchableOpacity>
+                {/* ANIM 3: spring scale on play/pause */}
+                <Animated.View style={{ transform: [{ scale: playBtnScale }] }}>
+                  <TouchableOpacity onPress={() => { triggerPlaySpring(); setIsPaused(!isPaused); setResumeCountdown(0); }} style={[styles.primaryBtn, { backgroundColor: colors.uiText }]}><Ionicons name={isPaused ? "play" : "pause"} size={36} color={colors.bg} /></TouchableOpacity>
+                </Animated.View>
                 <TouchableOpacity onPress={() => { if (!showContext) setIsPaused(true); setShowContext(!showContext); }} style={[styles.contextBtn, { borderColor: colors.border, backgroundColor: showContext ? 'rgba(150,150,150,0.1)' : 'transparent' }]}><Ionicons name="eye-outline" size={28} color={colors.uiText} /></TouchableOpacity>
               </View>
             </View>
@@ -692,47 +886,121 @@ export default function App() {
         </>
       ) : (
         <View style={styles.libraryContainer}>
+          {/* ── Header ── */}
           <View style={styles.libraryHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Image source={require('../assets/splash.png')} style={{ width: 34, height: 34, marginRight: 12, borderRadius: 8, resizeMode: 'cover' }} />
               <Text style={[styles.libraryTitle, { color: colors.text }]}>{t.library}</Text>
             </View>
-            <TouchableOpacity onPress={() => setIsSettingsVisible(true)} style={styles.librarySettings}><Ionicons name="settings-sharp" size={24} color={colors.uiText} /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setIsSettingsVisible(true)} style={styles.librarySettings}>
+              <Ionicons name="settings-sharp" size={24} color={colors.uiText} />
+            </TouchableOpacity>
           </View>
-          
+
           {library.length === 0 ? (
+            /* ── Empty state ── */
             <View style={{ flex: 1 }}>
-              <View style={StyleSheet.absoluteFill}>{[1, 2, 3, 4].map(i => <View key={i} style={[styles.emptyShelfLine, { borderBottomColor: colors.shelf }]} />)}</View>
-              <View style={styles.emptyState}><Text style={[styles.emptyStateText, { color: colors.uiText, opacity: 0.6, fontSize: 16 }]}>{t.noBooks}</Text></View>
+              <View style={StyleSheet.absoluteFill}>
+                {[1, 2, 3, 4].map(i => <View key={i} style={[styles.emptyShelfLine, { borderBottomColor: colors.shelf }]} />)}
+              </View>
+              <View style={styles.emptyState}>
+                <Text style={[styles.emptyStateText, { color: colors.uiText, opacity: 0.6, fontSize: 16 }]}>{t.noBooks}</Text>
+                {/* Free books link in empty state */}
+                <TouchableOpacity
+                  style={[styles.freeBooksBtn, { borderColor: colors.border }]}
+                  onPress={() => Linking.openURL(lang === 'es' ? 'https://www.elejandria.com/' : 'https://www.gutenberg.org/')}
+                >
+                  <Ionicons name="earth-outline" size={14} color="#E53935" style={{ marginRight: 5 }} />
+                  <Text style={styles.freeBooksText}>{t.freeBooks}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           ) : (
-            <FlatList data={library} keyExtractor={item => item.id} numColumns={2} columnWrapperStyle={[styles.shelfRow, { borderBottomColor: colors.shelf }]} contentContainerStyle={styles.libraryList} renderItem={({ item }) => (
-              <TouchableOpacity style={styles.bookCard} onPress={() => openBook(item)} onLongPress={() => deleteBook(item.id)} activeOpacity={0.9}>
-                <View style={[styles.bookCover, { backgroundColor: colors.tome, borderColor: colors.border }]}>
-                  <View style={[styles.tomeSpine, { backgroundColor: 'rgba(0,0,0,0.15)' }]} />
-                  <Text style={[styles.bookCoverTitle, { color: colors.tomeText }]} numberOfLines={4}>{item.name}</Text>
-                  <View style={styles.bookmarkRibbon}><Text style={styles.bookmarkRibbonText}>{getTranslatedLabel(item.displayChapter || `${t.capShort} ${item.currentChapter}`)}</Text><View style={[styles.bookmarkCutout, { borderBottomColor: colors.tome }]} /></View>
-                </View>
+            /* ── Book grid — pairs rendered manually for full shelf control ── */
+            <ScrollView contentContainerStyle={styles.libraryList}>
+              {Array.from({ length: Math.ceil(library.length / 2) }, (_, rowIdx) => {
+                const pair = library.slice(rowIdx * 2, rowIdx * 2 + 2);
+                return (
+                  <View key={rowIdx}>
+                    {/* Books row */}
+                    <View style={styles.booksRow}>
+                      {pair.map(item => {
+                        const coverColors = getBookCoverColors(item.id);
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            style={styles.bookCard}
+                            onPress={() => openBook(item)}
+                            onLongPress={() => deleteBook(item.id)}
+                            activeOpacity={0.85}
+                          >
+                            {/* Flat offset shadow behind the cover */}
+                            <View style={[styles.bookFlatShadow, { backgroundColor: colors.flatShadow }]} />
+                            <View style={[styles.bookCover, { backgroundColor: coverColors.bg, borderColor: 'rgba(0,0,0,0.2)' }]}>
+                              <View style={[styles.tomeSpine, { backgroundColor: 'rgba(0,0,0,0.18)' }]} />
+                              <View style={styles.coverTopGlow} />
+                              <View style={styles.coverBottomShadow} />
+                              <Text style={[styles.bookCoverTitle, { color: coverColors.text }]} numberOfLines={4}>{item.name}</Text>
+                              <View style={styles.bookmarkRibbon}>
+                                <Text style={styles.bookmarkRibbonChapter}>{getRibbonLabel(item.displayChapter, item.currentChapter)}</Text>
+                                <View style={[styles.bookmarkCutout, { borderBottomColor: coverColors.bg }]} />
+                              </View>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      {/* Spacer if odd row */}
+                      {pair.length < 2 && <View style={styles.bookCard} />}
+                    </View>
+
+                    {/* 3-layer shelf: surface + front face + flat shadow */}
+                    <View style={[styles.shelfSurface, { backgroundColor: colors.shelf }]} />
+                    <View style={[styles.shelfFace,    { backgroundColor: colors.shelfFace }]} />
+                    <View style={[styles.shelfShadow,  { backgroundColor: colors.flatShadow }]} />
+                  </View>
+                );
+              })}
+
+              {/* Free books link */}
+              <TouchableOpacity
+                style={[styles.freeBooksRow, { borderTopColor: colors.border }]}
+                onPress={() => Linking.openURL(lang === 'es' ? 'https://www.elejandria.com/' : 'https://www.gutenberg.org/')}
+              >
+                <Ionicons name="earth-outline" size={14} color="#E53935" style={{ marginRight: 5 }} />
+                <Text style={styles.freeBooksText}>{t.freeBooks}</Text>
               </TouchableOpacity>
-            )} />
+            </ScrollView>
           )}
 
+          {/* ── FAB ── */}
           <Animated.View style={[styles.fabContainer, { transform: [{ scale: pulseAnim }] }]}>
-            <TouchableOpacity style={styles.fab} onPress={importNewBook}><Ionicons name="add" size={32} color="#FFFFFF" /></TouchableOpacity>
+            <TouchableOpacity style={styles.fab} onPress={importNewBook}>
+              <Ionicons name="add" size={28} color="#FFFFFF" />
+              <Text style={styles.fabEpubLabel}>.epub</Text>
+            </TouchableOpacity>
           </Animated.View>
 
+          {/* Arrow hint when empty */}
           {library.length === 0 && (
             <Animated.View style={[styles.tutorialContainer, { opacity: fadeAnim }]}>
               <Text style={[styles.tutorialText, { color: colors.text }]}>{t.add}</Text>
               <Ionicons name="arrow-down" size={30} color={colors.text} style={{ transform: [{ rotate: '-30deg' }], marginTop: 5 }} />
             </Animated.View>
           )}
+
+          {/* Long-press-to-delete hint — only when books exist */}
+          {library.length > 0 && (
+            <View style={styles.longPressHint}>
+              <Text style={[styles.longPressHintText, { color: colors.uiText }]}>{t.longPress}</Text>
+            </View>
+          )}
         </View>
       )}
 
+      {/* ─── CHAPTERS MODAL ─── */}
       <Modal visible={isChaptersVisible} animationType="slide" transparent={true} onRequestClose={() => setIsChaptersVisible(false)}>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setIsChaptersVisible(false)}>
-          <TouchableWithoutFeedback><View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+        <Pressable style={styles.modalOverlay} onPress={() => setIsChaptersVisible(false)}>
+          <Pressable style={[styles.modalContent, { backgroundColor: colors.surface }]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHandleContainer}><View style={styles.modalHandle} /></View>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
               <Text style={[styles.sectionTitle, { color: colors.uiText }]}>{t.toc}</Text>
@@ -744,43 +1012,107 @@ export default function App() {
                 <TouchableOpacity key={i} onPress={() => loadChapter(chapters, i)} style={[styles.chapterItem, { borderBottomColor: colors.border }]}><View style={{ flex: 1 }}><Text style={[styles.chapterItemTitle, { color: i === currentChapterIndex ? '#E53935' : colors.text }]}>{getTranslatedLabel(c.label)}</Text><Text style={[styles.chapterItemWords, { color: colors.uiText }]}>{c.wordCount} {t.words} (~{Math.ceil(c.wordCount / 250)} {t.pages})</Text></View>{i === currentChapterIndex && <Ionicons name="play" size={18} color="#E53935" />}</TouchableOpacity>
               ))}
             </ScrollView>
-          </View></TouchableWithoutFeedback>
-        </TouchableOpacity>
+          </Pressable>
+        </Pressable>
       </Modal>
 
+      {/* ─── SETTINGS MODAL ─── */}
+      {/* FIX: replaced ScrollView with View; compacted all spacing so everything fits on one screen */}
       <Modal visible={isSettingsVisible} animationType="slide" transparent={true} onRequestClose={() => setIsSettingsVisible(false)}>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setIsSettingsVisible(false)}>
-          <TouchableWithoutFeedback><View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+        <Pressable style={styles.modalOverlay} onPress={() => setIsSettingsVisible(false)}>
+          <Pressable style={[styles.settingsModalContent, { backgroundColor: colors.surface }]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHandleContainer}><View style={styles.modalHandle} /></View>
-            <ScrollView contentContainerStyle={styles.sheetContent}>
+
+            <View style={styles.sheetContent}>
               <Text style={[styles.sectionTitle, { color: colors.uiText }]}>{t.settings}</Text>
-              <View style={[styles.previewContainer, { borderColor: colors.border }]}>{renderWordWithORP("Texto")}</View>
-              <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: colors.text }]}>{t.theme}</Text><View style={styles.themeSelector}>{['light', 'sepia', 'dark'].map(th => <TouchableOpacity key={th} onPress={() => setTheme(th as any)} style={[styles.themeCircle, { backgroundColor: th === 'light' ? '#FFF' : th === 'sepia' ? '#F4ECD8' : '#1E1E1E', borderColor: theme === th ? '#E53935' : colors.border, borderWidth: 2 }]} />)}</View></View>
-              <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: colors.text }]}>{t.fontSize}</Text><View style={styles.fontButtons}><TouchableOpacity onPress={() => setFontSize(f => Math.max(24, f - 4))} style={styles.fontBtn}><Text style={{ color: colors.text, fontWeight: 'bold' }}>A-</Text></TouchableOpacity><TouchableOpacity onPress={() => setFontSize(f => Math.min(72, f + 4))} style={styles.fontBtn}><Text style={{ color: colors.text, fontWeight: 'bold' }}>A+</Text></TouchableOpacity></View></View>
+
+              {/* ORP preview */}
+              <View style={[styles.previewContainer, { borderColor: colors.border }]}>
+                {renderWordWithORP("Texto")}
+              </View>
+
+              {/* Theme */}
+              <View style={styles.settingRow}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>{t.theme}</Text>
+                <View style={styles.themeSelector}>
+                  {['light', 'sepia', 'dark'].map(th => (
+                    <TouchableOpacity key={th} onPress={() => setTheme(th as any)} style={[styles.themeCircle, { backgroundColor: th === 'light' ? '#FFF' : th === 'sepia' ? '#F4ECD8' : '#1E1E1E', borderColor: theme === th ? '#E53935' : colors.border, borderWidth: 2 }]} />
+                  ))}
+                </View>
+              </View>
+
+              {/* Font size */}
+              <View style={styles.settingRow}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>{t.fontSize}</Text>
+                <View style={styles.fontButtons}>
+                  {/* FIX: max font is now 44 to prevent long-word overflow */}
+                  <TouchableOpacity onPress={() => setFontSize(f => Math.max(24, f - 4))} style={styles.fontBtn}><Text style={{ color: colors.text, fontWeight: 'bold' }}>A-</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => setFontSize(f => Math.min(44, f + 4))} style={styles.fontBtn}><Text style={{ color: colors.text, fontWeight: 'bold' }}>A+</Text></TouchableOpacity>
+                </View>
+              </View>
+
               <View style={[styles.separator, { backgroundColor: colors.border }]} />
-              <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: colors.text }]}>{t.centerHighlight}</Text><Switch value={showHighlight} onValueChange={setShowHighlight} trackColor={{ true: '#E53935', false: colors.border }} thumbColor="#FFF" /></View>
-              <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: colors.text }]}>{t.pauses}</Text><Switch value={punctuationPauses} onValueChange={setPunctuationPauses} trackColor={{ true: '#E53935', false: colors.border }} thumbColor="#FFF" /></View>
-              <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: colors.text }]}>{t.smoothStart}</Text><Switch value={slowStart} onValueChange={setSlowStart} trackColor={{ true: '#E53935', false: colors.border }} thumbColor="#FFF" /></View>
-              <View style={styles.settingRow}><View style={{ flexDirection: 'row', alignItems: 'center' }}><View><Text style={[styles.settingLabel, { color: colors.text, marginBottom: 0 }]}>{t.accelCurve}</Text><Text style={{ fontSize: 10, color: colors.uiText }}>{t.wordsToTarget}</Text></View><Ionicons name="trending-up" size={18} color={colors.uiText} style={{ marginLeft: 8 }} /></View><View style={[styles.capsule, { borderColor: colors.border }]}><TouchableOpacity onPress={() => setProgressiveRamp(p => Math.max(100, p - 100))} style={styles.capsuleBtn}><Text style={{ color: colors.text, fontWeight: 'bold' }}>-</Text></TouchableOpacity><Text style={[styles.capsuleText, { color: colors.text }]}>{Number(progressiveRamp)}</Text><TouchableOpacity onPress={() => setProgressiveRamp(p => Math.min(5000, p + 100))} style={styles.capsuleBtn}><Text style={{ color: colors.text, fontWeight: 'bold' }}>+</Text></TouchableOpacity></View></View>
-              <View style={[styles.separator, { backgroundColor: colors.border }]} />
-              <View style={styles.settingRow}><Text style={[styles.settingLabel, { color: colors.text }]}>{t.language}</Text><View style={[styles.capsule, { borderColor: colors.border }]}><TouchableOpacity onPress={() => setLang('es')} style={[styles.capsuleBtn, lang === 'es' && { backgroundColor: '#E53935' }]}><Text style={{ color: lang === 'es' ? '#FFF' : colors.text, fontWeight: 'bold' }}>ESP</Text></TouchableOpacity><TouchableOpacity onPress={() => setLang('en')} style={[styles.capsuleBtn, lang === 'en' && { backgroundColor: '#E53935' }]}><Text style={{ color: lang === 'en' ? '#FFF' : colors.text, fontWeight: 'bold' }}>ENG</Text></TouchableOpacity></View></View>
-              
-              <TouchableOpacity style={{ alignItems: 'center', marginTop: 15, padding: 10 }} onPress={() => Linking.openURL(lang === 'es' ? 'https://www.elejandria.com/' : 'https://www.gutenberg.org/')}>
+
+              {/* Toggles — one per row */}
+              <View style={styles.settingRow}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>{t.centerHighlight}</Text>
+                <Switch value={showHighlight} onValueChange={setShowHighlight} trackColor={{ true: '#E53935', false: colors.border }} thumbColor="#FFF" style={styles.scaledSwitch} />
+              </View>
+              <View style={styles.settingRow}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>{t.pauses}</Text>
+                <Switch value={punctuationPauses} onValueChange={setPunctuationPauses} trackColor={{ true: '#E53935', false: colors.border }} thumbColor="#FFF" style={styles.scaledSwitch} />
+              </View>
+              <View style={styles.settingRow}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>{t.smoothStart}</Text>
+                <Switch value={slowStart} onValueChange={setSlowStart} trackColor={{ true: '#E53935', false: colors.border }} thumbColor="#FFF" style={styles.scaledSwitch} />
+              </View>
+
+              {/* FIX: Acceleration level 1–10 (replaces progressiveRamp).
+                  Higher value = fewer words to ramp = faster acceleration. */}
+              <View style={styles.settingRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="trending-up" size={16} color={colors.uiText} style={{ marginRight: 6 }} />
+                  <View>
+                    <Text style={[styles.settingLabel, { color: colors.text, marginBottom: 0 }]}>{t.accelCurve}</Text>
+                    <Text style={{ fontSize: 10, color: colors.uiText }}>{t.wordsToTarget}</Text>
+                  </View>
+                </View>
+                <View style={[styles.capsule, { borderColor: colors.border }]}>
+                  <TouchableOpacity onPress={() => setAccelLevel(l => Math.max(1, l - 1))} style={styles.capsuleBtn}>
+                    <Text style={{ color: colors.text, fontWeight: 'bold' }}>-</Text>
+                  </TouchableOpacity>
+                  <Text style={[styles.capsuleText, { color: colors.text }]}>{accelLevel}</Text>
+                  <TouchableOpacity onPress={() => setAccelLevel(l => Math.min(10, l + 1))} style={styles.capsuleBtn}>
+                    <Text style={{ color: colors.text, fontWeight: 'bold' }}>+</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Language */}
+              <View style={styles.settingRow}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>{t.language}</Text>
+                <View style={[styles.capsule, { borderColor: colors.border }]}>
+                  <TouchableOpacity onPress={() => setLang('es')} style={[styles.capsuleBtn, lang === 'es' && { backgroundColor: '#E53935' }]}><Text style={{ color: lang === 'es' ? '#FFF' : colors.text, fontWeight: 'bold' }}>ESP</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => setLang('en')} style={[styles.capsuleBtn, lang === 'en' && { backgroundColor: '#E53935' }]}><Text style={{ color: lang === 'en' ? '#FFF' : colors.text, fontWeight: 'bold' }}>ENG</Text></TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Get books link */}
+              <TouchableOpacity style={styles.getBooksBtn} onPress={() => Linking.openURL(lang === 'es' ? 'https://www.elejandria.com/' : 'https://www.gutenberg.org/')}>
                 <Text style={{ color: '#E53935', fontWeight: 'bold', fontSize: 14 }}>{t.getBooks}</Text>
               </TouchableOpacity>
-            </ScrollView>
-          </View></TouchableWithoutFeedback>
-
-          {/* PASO 4 (INTERIOR DE AJUSTES) - SOLO TEXTO A LA IZQUIERDA Y FLECHA */}
-          {tutorialStep === 4 && (
-            <View style={[StyleSheet.absoluteFill, { zIndex: 2000, justifyContent: 'center', alignItems: 'flex-start', paddingLeft: 20 }]} pointerEvents="none">
-              <View style={[styles.tooltipBox, { maxWidth: '70%', backgroundColor: 'rgba(229, 57, 53, 0.95)', borderColor: '#FFF' }]}>
-                <Text style={[styles.tooltipText, { fontWeight: 'bold' }]}>{t.tut4}</Text>
-              </View>
             </View>
-          )}
 
-        </TouchableOpacity>
+            {/* Tutorial step 4 overlay (inside settings) */}
+            {tutorialStep === 4 && (
+              <View style={[StyleSheet.absoluteFill, { zIndex: 2000, justifyContent: 'center', alignItems: 'flex-start', paddingLeft: 20 }]} pointerEvents="none">
+                <View style={[styles.tooltipBox, { maxWidth: '70%', backgroundColor: 'rgba(229, 57, 53, 0.95)', borderColor: '#FFF' }]}>
+                  <Text style={[styles.tooltipText, { fontWeight: 'bold' }]}>{t.tut4}</Text>
+                </View>
+              </View>
+            )}
+          </Pressable>
+        </Pressable>
       </Modal>
     </SafeAreaView>
   );
@@ -799,26 +1131,51 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyStateText: { fontFamily: 'serif', marginTop: -40 },
   emptyShelfLine: { height: 160, borderBottomWidth: 10, marginTop: 35, marginHorizontal: 20 },
-  libraryList: { paddingHorizontal: 20, paddingBottom: 100, paddingTop: 20 },
+  libraryList: { paddingHorizontal: 20, paddingBottom: 100, paddingTop: 16 },
+  booksRow: { flexDirection: 'row', justifyContent: 'space-around', paddingBottom: 0 },
+  // Old shelfRow kept for empty state lines
   shelfRow: { justifyContent: 'space-around', borderBottomWidth: 10, paddingBottom: 5, marginBottom: 35 },
-  bookCard: { width: 120, position: 'relative', alignItems: 'center' },
-  bookCover: { width: 110, height: 160, borderRadius: 4, borderWidth: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 15, elevation: 5, shadowColor: '#000', shadowOffset: { width: 2, height: 2 }, shadowOpacity: 0.3, shadowRadius: 3, position: 'relative', overflow: 'hidden' },
-  tomeSpine: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 12, borderRightWidth: 1, borderRightColor: 'rgba(0,0,0,0.2)' },
-  bookCoverTitle: { fontSize: 12, fontWeight: 'bold', textAlign: 'center', fontFamily: 'serif', opacity: 0.9, letterSpacing: 0.5 },
-  bookmarkRibbon: { position: 'absolute', top: -2, right: 12, backgroundColor: '#8B0000', paddingTop: 8, paddingBottom: 14, paddingHorizontal: 5, minWidth: 32, maxWidth: 45, alignItems: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: -1, height: 2 }, shadowOpacity: 0.3, shadowRadius: 2 },
-  bookmarkRibbonText: { color: '#FFF', fontSize: 8, fontWeight: 'bold', textTransform: 'uppercase', textAlign: 'center' },
-  bookmarkCutout: { position: 'absolute', bottom: 0, width: 0, height: 0, borderLeftWidth: 16, borderRightWidth: 16, borderBottomWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
-  fabContainer: { position: 'absolute', bottom: 30, right: 30, zIndex: 50 },
-  fab: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#E53935', justifyContent: 'center', alignItems: 'center', elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 3 },
+  bookCard: { width: 120, position: 'relative', alignItems: 'center', paddingBottom: 6 },
+  // Flat hard shadow — offset View placed behind the cover
+  bookFlatShadow: { position: 'absolute', top: 5, left: 14, width: 110, height: 160, borderRadius: 4 },
+  bookCover: { width: 110, height: 160, borderRadius: 4, borderWidth: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 15, position: 'relative', overflow: 'hidden' },
+  // 3-layer shelf
+  shelfSurface: { height: 10, marginHorizontal: -20, marginBottom: 0 },
+  shelfFace:    { height: 5,  marginHorizontal: -20, marginBottom: 0, opacity: 0.85 },
+  shelfShadow:  { height: 5,  marginHorizontal: -20, marginBottom: 28, opacity: 0.35 },
+  tomeSpine: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 14, borderRightWidth: 1, borderRightColor: 'rgba(0,0,0,0.25)' },
+  // Subtle light-catching top edge
+  coverTopGlow: { position: 'absolute', top: 0, left: 14, right: 0, height: 18, backgroundColor: 'rgba(255,255,255,0.07)' },
+  // Bottom shadow vignette for depth
+  coverBottomShadow: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 40, backgroundColor: 'rgba(0,0,0,0.18)' },
+  bookCoverTitle: { fontSize: 11, fontWeight: 'bold', textAlign: 'center', fontFamily: 'serif', opacity: 0.92, letterSpacing: 0.4, zIndex: 1 },
+  // Ribbon: fixed width, single large number, never wraps
+  bookmarkRibbon: { position: 'absolute', top: -2, right: 10, backgroundColor: '#8B0000', paddingTop: 6, paddingBottom: 14, width: 28, alignItems: 'center' },
+  bookmarkRibbonChapter: { color: '#FFF', fontSize: 11, fontWeight: 'bold', textAlign: 'center', letterSpacing: 0.5 },
+  bookmarkCutout: { position: 'absolute', bottom: 0, width: 0, height: 0, borderLeftWidth: 14, borderRightWidth: 14, borderBottomWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
+  // Free books link
+  freeBooksBtn: { flexDirection: 'row', alignItems: 'center', marginTop: 18, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1 },
+  freeBooksRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  freeBooksText: { color: '#E53935', fontWeight: 'bold', fontSize: 13 },
+  // FAB hint label
+  fabContainer: { position: 'absolute', bottom: 30, right: 30, zIndex: 50, alignItems: 'flex-end' },
+  fab: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#E53935', justifyContent: 'center', alignItems: 'center', elevation: 0, shadowColor: '#000', shadowOffset: { width: 4, height: 4 }, shadowOpacity: 0.35, shadowRadius: 0 },
+  fabEpubLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', letterSpacing: 0.5, marginTop: 1 },
+  // Long press hint bottom-left
+  longPressHint: { position: 'absolute', bottom: 38, left: 24, zIndex: 40 },
+  longPressHintText: { fontSize: 10, opacity: 0.4 },
   tutorialContainer: { position: 'absolute', bottom: 105, right: 35, alignItems: 'center' },
   tutorialText: { fontFamily: 'serif', fontSize: 14, fontWeight: 'bold' },
-  headerReader: { height: 110, paddingTop: 20, position: 'relative', zIndex: 30 },
-  menuIconHitbox: { position: 'absolute', left: 10, top: 15, padding: 20, zIndex: 10 },
-  settingsIconHitbox: { position: 'absolute', right: 10, top: 15, padding: 20, zIndex: 10 },
-  chapterHeader: { textAlign: 'center', fontSize: 13, fontWeight: '700', marginTop: 10 },
-  topProgressContainer: { width: '100%', alignItems: 'center', marginTop: 25, paddingHorizontal: 30 },
+
+  // FIX: reader header uses a flex row instead of absolute-positioned buttons
+  headerReader: { paddingTop: 10, paddingHorizontal: 4 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  headerBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  chapterHeader: { flex: 1, textAlign: 'center', fontSize: 13, fontWeight: '700' },
+
+  topProgressContainer: { paddingHorizontal: 8, alignItems: 'center' },
   topSlider: { width: '100%', height: 10 },
-  progressText: { fontSize: 10, fontWeight: '800', opacity: 0.4, marginTop: 4 },
+  progressText: { fontSize: 10, fontWeight: '800', opacity: 0.4, marginTop: 2 },
   readerContainer: { flex: 1, justifyContent: 'space-between', paddingBottom: 30 },
   wordContainer: { flex: 1, justifyContent: 'center', position: 'relative' },
   wordRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
@@ -826,7 +1183,15 @@ const styles = StyleSheet.create({
   centerText: { fontWeight: 'bold', fontFamily: 'serif' },
   rightText: { flex: 1, textAlign: 'left', fontFamily: 'serif' },
   adjacentText: { position: 'absolute', fontFamily: 'serif' },
-  contextPopup: { position: 'absolute', top: '15%', left: 20, right: 20, padding: 15, borderRadius: 15, borderWidth: 1, height: '65%' },
+  // Context mode
+  contextPanel: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, marginTop: 2, marginHorizontal: 0, borderTopWidth: 0, borderWidth: 0, borderBottomWidth: 1 },
+  contextHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  contextHeaderTitle: { flex: 1, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  contextHeaderPos: { fontSize: 11, opacity: 0.5, marginRight: 12 },
+  contextCloseBtn: { padding: 4 },
+  contextScrollContent: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40 },
+  contextWordWrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  contextWord: { fontSize: 15, fontFamily: 'serif', lineHeight: 26 },
   readerControls: { paddingHorizontal: 30, zIndex: 30 },
   wpmContainer: { width: '100%', marginBottom: 15 },
   wpmHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5, paddingHorizontal: 10 },
@@ -839,24 +1204,31 @@ const styles = StyleSheet.create({
   secondaryBtn: { width: 55, height: 55, borderRadius: 28, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { borderTopLeftRadius: 25, borderTopRightRadius: 25, maxHeight: '85%', minHeight: '40%' },
-  modalHandleContainer: { width: '100%', height: 30, alignItems: 'center', justifyContent: 'center' },
+  // FIX: settings modal uses auto height (no scroll), slightly narrower max height
+  settingsModalContent: { borderTopLeftRadius: 25, borderTopRightRadius: 25, overflow: 'hidden' },
+  modalHandleContainer: { width: '100%', height: 28, alignItems: 'center', justifyContent: 'center' },
   modalHandle: { width: 40, height: 5, backgroundColor: '#D1D1D6', borderRadius: 3 },
-  sheetContent: { paddingHorizontal: 25, paddingBottom: 40 },
-  sectionTitle: { fontSize: 15, fontWeight: 'bold', marginVertical: 15, textTransform: 'uppercase', letterSpacing: 1 },
-  previewContainer: { height: 80, borderRadius: 12, borderWidth: 1, marginBottom: 20, justifyContent: 'center', backgroundColor: 'rgba(150,150,150,0.05)' },
-  settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  settingLabel: { fontSize: 16, fontWeight: '600' },
+
+  // FIX: compact sheetContent - tighter padding so everything fits without scrolling
+  sheetContent: { paddingHorizontal: 22, paddingBottom: 10 },
+  sectionTitle: { fontSize: 13, fontWeight: 'bold', marginTop: 2, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 1 },
+  previewContainer: { height: 56, borderRadius: 12, borderWidth: 1, marginBottom: 10, justifyContent: 'center', backgroundColor: 'rgba(150,150,150,0.05)' },
+  settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  settingLabel: { fontSize: 15, fontWeight: '600' },
   themeSelector: { flexDirection: 'row', gap: 10 },
-  themeCircle: { width: 34, height: 34, borderRadius: 17 },
+  themeCircle: { width: 30, height: 30, borderRadius: 15 },
   fontButtons: { flexDirection: 'row', gap: 10 },
-  fontBtn: { padding: 10, borderRadius: 8, backgroundColor: 'rgba(150,150,150,0.1)' },
+  fontBtn: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 8, backgroundColor: 'rgba(150,150,150,0.1)' },
   chapterItem: { paddingVertical: 18, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center' },
   chapterItemTitle: { fontSize: 16, fontWeight: '600' },
   chapterItemWords: { fontSize: 12, opacity: 0.6 },
   capsule: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
-  capsuleBtn: { paddingHorizontal: 15, paddingVertical: 8, backgroundColor: 'rgba(150,150,150,0.1)' },
-  capsuleText: { paddingHorizontal: 10, fontWeight: 'bold', fontSize: 14, minWidth: 45, textAlign: 'center' },
-  separator: { height: 1, width: '100%', marginVertical: 20, opacity: 0.2 },
+  capsuleBtn: { paddingHorizontal: 14, paddingVertical: 7, backgroundColor: 'rgba(150,150,150,0.1)' },
+  capsuleText: { paddingHorizontal: 10, fontWeight: 'bold', fontSize: 14, minWidth: 30, textAlign: 'center' },
+  separator: { height: 1, width: '100%', marginVertical: 8, opacity: 0.2 },
+
+  scaledSwitch: { transform: [{ scale: 0.8 }] },
+  getBooksBtn: { alignItems: 'center', marginTop: 8, paddingVertical: 10 },
   tooltipBox: { position: 'absolute', backgroundColor: 'rgba(20,20,20,0.95)', padding: 20, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   tooltipText: { color: '#FFF', fontSize: 15, lineHeight: 22, fontFamily: 'serif' },
   tooltipBtn: { marginTop: 15, backgroundColor: '#E53935', alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 16, borderRadius: 6 },
