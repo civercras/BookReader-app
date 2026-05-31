@@ -14,3 +14,17 @@ The ORP (Optimal Recognition Point) system highlights the center letter of each 
   * Hold to pause and check adjacent words.
 * **Context Mode:** If you lose your focus, tap the eye icon to read the current paragraph in a traditional format. Tap any word to resume fluid reading from that exact spot.
 * **100% Local Processing:** EPUBs are processed entirely on your device. No third-party servers, no data collection, no account required.
+
+v1.0.3
+
+Just pushing a small update here to fix some UI bugs and improve the overall flow.
+
+Changes:
+
+* Updated the main headings to use PF DIN Stencil Pro Bold to properly match the original Figma designs.
+* Fixed that annoying z-index bug where the dropdown menu was getting hidden behind the main content cards.
+* Adjusted the padding on the mobile views so the layout doesn't look so cramped.
+* Refactored some of the older components and removed dead code.
+* Bumped a couple of dependencies to keep everything secure.
+
+Let me know if you run into any weirdness with this build.
